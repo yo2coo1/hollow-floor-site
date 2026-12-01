@@ -1,6 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hollow Floor sign-in</title><link rel="stylesheet" href="style.css"></head><body><main>
-<h1>Almost done</h1><p class="muted">Copy this code back into the Hollow Floor setup. It works once and expires in a few minutes.</p>
-<p><code id="c" style="font-size:1.2rem;word-break:break-all"></code></p>
-<script>const q=new URLSearchParams(location.search);document.getElementById('c').textContent=q.get('code')||('No code: '+(q.get('error_description')||q.get('error')||'unknown'));</script>
-</main></body></html>
+<h1 id="h">Connecting...</h1><p class="muted" id="m"></p>
+<p><code id="c" style="font-size:1.1rem;word-break:break-all"></code></p>
+<script>
+const q = new URLSearchParams(location.search), code = q.get("code");
+const show = (h, m, c) => { document.getElementById("h").textContent = h; document.getElementById("m").textContent = m; document.getElementById("c").textContent = c || ""; };
+if (!code) show("Not connected", q.get("error_description") || q.get("error") || "No code was returned.");
+else if (q.get("state") === "uploader")
+  fetch("http://127.0.0.1:8765/connect", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})})
+    .then(r => { if (!r.ok) throw 0; show("Connected", "Your TikTok account is connected. Going back to the Uploader..."); setTimeout(() => location.href = "uploader.html", 1500); })
+    .catch(() => show("Almost done", "The Uploader helper isn't running. Copy this code into the Hollow Floor setup (it works once and expires in a few minutes).", code));
+else show("Almost done", "Copy this code back into the Hollow Floor setup. It works once and expires in a few minutes.", code);
+</script></main></body></html>

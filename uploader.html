@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hollow Floor Uploader</title><link rel="stylesheet" href="style.css">
+<style>
+label{display:block;margin:14px 0 6px}select,textarea{width:100%;padding:10px;background:#16161f;color:var(--fg);border:1px solid #333;border-radius:8px;font:inherit}
+textarea{min-height:110px}.row{display:flex;gap:18px;flex-wrap:wrap}.row label{display:flex;gap:8px;align-items:center;margin:8px 0}
+button{background:var(--red);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}.card{border:1px solid #2a2a36;border-radius:12px;padding:16px 18px;margin:18px 0}
+.who{display:flex;gap:12px;align-items:center}.who img{width:44px;height:44px;border-radius:50%}#msg{min-height:1.6em}
+</style></head><body><main>
+<nav><a href="./">Home</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+<h1>Hollow Floor <span>Uploader</span></h1>
+<p class="muted">Our own tool for posting Hollow Floor's original, AI-generated scary-story shorts to our TikTok account. Your sign-in and tokens stay on our computer; see the <a href="privacy.html">Privacy Policy</a>.</p>
+
+<div class="card"><h2 style="margin-top:0">1. Connect TikTok</h2>
+<p>Sign in with TikTok and allow the Uploader to post videos to your account.</p>
+<button id="connect">Connect with TikTok</button></div>
+
+<div class="card"><h2 style="margin-top:0">2. Post a video</h2>
+<div class="who" id="who"><span class="muted">Not connected yet.</span></div>
+<label for="video">Video</label><select id="video"></select>
+<label for="caption">Caption</label><textarea id="caption" maxlength="2200"></textarea>
+<label for="privacy">Who can see this video</label>
+<select id="privacy"><option value="" selected disabled>Choose who can see it</option></select>
+<div class="row"><label><input type="checkbox" id="comments"> Allow comments</label>
+<label><input type="checkbox" id="duet"> Allow Duet</label><label><input type="checkbox" id="stitch"> Allow Stitch</label></div>
+<div class="row"><label><input type="checkbox" checked disabled> Label as AI-generated content (always on)</label></div>
+<p class="muted">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank">Music Usage Confirmation</a>.
+After you post, it may take a few minutes for the video to appear on your profile.</p>
+<button id="post" disabled>Post to TikTok</button><p id="msg"></p></div>
+<script>
+const HELPER = "http://127.0.0.1:8765";
+const CK = new URLSearchParams(location.search).get("ck") || "awu6u3ualrtxdbzo";
+const NAMES = {PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me"};
+const $ = id => document.getElementById(id);
+$("connect").onclick = () => {
+  localStorage.setItem("hf_ck", CK);
+  location.href = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({client_key: CK, scope: "user.info.basic,video.publish,video.upload",
+    response_type: "code", redirect_uri: "https://yo2coo1.github.io/hollow-floor-site/callback.html", state: "uploader"});
+};
+async function load() {
+  try {
+    const c = await (await fetch(HELPER + "/creator")).json();
+    $("who").innerHTML = "";
+    if (c.creator_avatar_url) { const i = new Image(); i.src = c.creator_avatar_url; i.alt = ""; $("who").append(i); }
+    const t = document.createElement("div"); t.innerHTML = "<strong></strong><br><span class=muted>Posting to this TikTok account</span>";
+    t.querySelector("strong").textContent = c.creator_nickname + " (@" + c.creator_username + ")"; $("who").append(t);
+    for (const p of c.privacy_level_options) { const o = new Option(NAMES[p] || p, p); $("privacy").append(o); }
+    for (const k of ["comment", "duet", "stitch"]) { const box = $(k === "comment" ? "comments" : k); if (c[k + "_disabled"]) { box.disabled = true; box.parentElement.title = "Turned off in your TikTok settings"; } }
+    for (const v of await (await fetch(HELPER + "/videos")).json()) $("video").append(new Option(v, v));
+    $("post").disabled = false;
+  } catch (e) { $("who").innerHTML = '<span class="muted">Connect TikTok first (step 1).</span>'; }
+}
+$("post").onclick = async () => {
+  if (!$("privacy").value) { $("msg").textContent = "Choose who can see this video."; return; }
+  $("post").disabled = true; $("msg").textContent = "Uploading to TikTok...";
+  const r = await (await fetch(HELPER + "/post", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+    file: $("video").value, caption: $("caption").value, privacy: $("privacy").value,
+    comments: $("comments").checked, duet: $("duet").checked, stitch: $("stitch").checked})})).json();
+  $("msg").textContent = r.publish_id ? "Posted to TikTok. It may take a few minutes to appear on your profile." : "Could not post: " + r.error;
+  $("post").disabled = false;
+};
+load();
+</script></main></body></html>
